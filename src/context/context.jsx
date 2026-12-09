@@ -1,101 +1,100 @@
-import { createContext, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import main from "../config/gemini";
+import { Context } from "./AppContext";
 
- export const Context=createContext();
+const TYPING_DELAY_MS = 30;
 
-const ContextProvider=(props)=>{
+const ContextProvider = ({ children }) => {
+  const [input, setInput] = useState("");
+  const [recent, setRecent] = useState("");
+  const [previous, setPrevious] = useState([]);
+  const [showResult, setShowResult] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [resultData, setResultData] = useState("");
+  const [error, setError] = useState("");
 
-    const [input,setInput]=useState('');
-    const [recent,setRecent]=useState('');
-    const [previous,setPrevious]=useState([]);
-    const [showResult,setShowResult]=useState(false);
-    const [loading,setLoading]=useState(false);
-    const [resultData,setResultData]=useState('');
+  const timersRef = useRef([]);
 
-    const delayPara=(index,nextWord)=>{
-        setTimeout(function(){
-            setResultData((prev)=>prev+nextWord)
-        },75*index)
+  const clearTypingTimers = useCallback(() => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+  }, []);
 
-    }
-    const newChat=()=>{
+  useEffect(() => clearTypingTimers, [clearTypingTimers]);
+
+  // Reveal the answer word by word. Timers are tracked so a new prompt or an
+  // unmount can cancel an in-flight animation instead of mixing old text in.
+  const typeResponse = useCallback(
+    (text) => {
+      clearTypingTimers();
+      const words = text.split(/(\s+)/).filter(Boolean);
+
+      words.forEach((word, index) => {
+        const timer = setTimeout(() => {
+          setResultData((prev) => prev + word);
+          if (index === words.length - 1) timersRef.current = [];
+        }, index * TYPING_DELAY_MS);
+
+        timersRef.current.push(timer);
+      });
+    },
+    [clearTypingTimers]
+  );
+
+  const onSent = async (prompt) => {
+    const message = (prompt ?? input).trim();
+    if (!message || loading) return;
+
+    clearTypingTimers();
+
+    setPrevious((prev) =>
+      prev.includes(message) ? prev : [...prev, message]
+    );
+    setRecent(message);
+    setInput("");
+    setResultData("");
+    setError("");
+    setLoading(true);
+    setShowResult(true);
+
+    try {
+      const response = await main(message);
+      typeResponse(response);
+    } catch (err) {
+      setError(err?.message || "Something went wrong. Please try again.");
+    } finally {
       setLoading(false);
-      setShowResult(false);
-      
-   }
-
-
-
-    const onSent = async (prompt)=>{
-          setResultData("");
-          setLoading(true);
-          setShowResult(true);
-          let response;
-          if(prompt!==undefined){
-            setRecent(prompt);
-
-            response=await  main(prompt);
-          }
-          else{
-            setPrevious((prev)=>[...prev,input]);
-            setRecent(input);
-            response=await  main(input);
-          }
-          
-          
-
-          
-          let responseArray=response.split('**');
-          let newResponse="";
-          console.log(responseArray);
-          for(let i=0;i<=responseArray.length;i++){
-            
-            
-            if (i===0 || i%2!==1){
-                newResponse+=responseArray[i];
-            }
-            else{
-                newResponse+=`<b>${responseArray[i]}</b>`;
-            }
-          }
-          let newResponse2=newResponse.split('*').join('</br>')
-          
-          let newResponseArray=newResponse2.split(' ');
-          for(let i=0;i<newResponseArray.length;i++){
-            const nextWord=newResponseArray[i];
-            delayPara(i,nextWord+' ');
-          }
-          setLoading(false);
-          setInput('');
-
-
-
-         
-
     }
-    
+  };
 
+  const newChat = () => {
+    clearTypingTimers();
+    setInput("");
+    setRecent("");
+    setResultData("");
+    setError("");
+    setLoading(false);
+    setShowResult(false);
+  };
 
-    const contextValue={
-        previous,
-        setPrevious,
-        onSent,
-        setRecent,
-        recent,
-        showResult,
-        loading,
-        resultData,
-        input,
-        setInput,
-        newChat
-        
+  const contextValue = {
+    previous,
+    setPrevious,
+    onSent,
+    setRecent,
+    recent,
+    showResult,
+    loading,
+    resultData,
+    error,
+    input,
+    setInput,
+    newChat,
+  };
 
-    }
-    return (
-        <Context.Provider value={contextValue}>
-           {props.children}
-        </Context.Provider>
-    )
-}
+  return (
+    <Context.Provider value={contextValue}>{children}</Context.Provider>
+  );
+};
 
 export default ContextProvider;

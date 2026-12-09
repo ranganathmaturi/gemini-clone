@@ -1,8 +1,9 @@
 {
   "name": "gemini",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "A Gemini-powered chat interface built with React and Vite.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -10,10 +11,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@google/genai": "^0.8.0",
-    "@google/generative-ai": "^0.24.0",
+    "@google/genai": "^3.8.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
