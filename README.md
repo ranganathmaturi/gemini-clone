@@ -10,6 +10,7 @@ A chat interface for the Gemini API, built with React 19 and Vite. It streams an
 - Loading, error, and empty-history states
 - Keyboard-accessible controls with labels and visible focus rings
 - Responsive layout for small screens
+- API key stays on the server; the browser only talks to `/api/chat`
 
 ## Getting started
 
@@ -28,8 +29,10 @@ A chat interface for the Gemini API, built with React 19 and Vite. It streams an
    Then set your key from [Google AI Studio](https://aistudio.google.com/app/apikey):
 
    ```env
-   VITE_GEMINI_API_KEY=your_api_key_here
+   GEMINI_API_KEY=your_api_key_here
    ```
+
+   Do **not** use a `VITE_` prefix — that would expose the key in the browser bundle. An old local `VITE_GEMINI_API_KEY` still works for `npm run dev`, but deployments use the server-side variable above.
 
 3. Start the dev server:
 
@@ -37,26 +40,43 @@ A chat interface for the Gemini API, built with React 19 and Vite. It streams an
    npm run dev
    ```
 
+   The Vite dev server serves `/api/chat` locally, so the app behaves the same as in production.
+
 ## Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Vite dev server with HMR |
+| `npm run dev` | Start the Vite dev server (with local `/api/chat`) |
 | `npm run build` | Build a production bundle into `dist/` |
 | `npm run preview` | Preview the production build locally |
 | `npm run lint` | Run ESLint across the project |
 
-## Security note
+## Deployment (Vercel)
 
-Keys exposed through `VITE_` variables are embedded in the client bundle by Vite and can be read by anyone using the deployed app. This is fine for local development and demos. For a public deployment, route the Gemini call through a server-side endpoint so the API key stays on the server, and add rate limiting there as well.
+The repo is connected to Vercel: pushes to `main` deploy automatically. Set the private environment variable in the Vercel project settings:
+
+- Name: `GEMINI_API_KEY`
+- Type: Secret
+- Environments: Production, Preview, Development
+
+```bash
+vercel env add GEMINI_API_KEY --environment production,preview,development --type secret
+```
+
+The `api/chat.js` function calls Gemini using that secret; no key is shipped to the browser. Add rate limiting at the function if the app is exposed publicly.
 
 Never commit `.env`; only `.env.example` is tracked.
 
 ## Project structure
 
 ```
+api/
+  chat.js                   Vercel function called by the browser
+server/
+  chatHandler.js            Shared HTTP handler (Vercel + Vite dev)
+  gemini.js                 Gemini SDK call, server-side only
 src/
-  config/gemini.js          Gemini SDK wrapper
+  config/gemini.js          Browser client for /api/chat
   context/
     AppContext.js           Context definition
     context.jsx             App state and prompt handling
